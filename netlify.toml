@@ -1,11 +1,11 @@
-# Web estática sin build: Netlify publica la raíz del repo tal cual.
-# Sin servidor, sin base de datos y sin funciones que puedan fallar.
+# Web estática sin servidor ni base de datos.
+# El sitio tenía guardado en Netlify (de su época Next.js) el directorio
+# de despliegue ".next" y el plugin de Next.js: por eso se publica ahí
+# tras copiar la web estática con el script de build, y el plugin se
+# desactiva con la variable de abajo.
 [build]
-  publish = "."
-  command = ""
+  publish = ".next"
+  command = "npm run build"
 
-# El plugin de Next.js quedó instalado en el sitio desde la versión anterior
-# (configuración de la UI, no del repo) y rompe el despliegue estático.
-# Esta variable lo hace saltarse a sí mismo por completo.
 [build.environment]
   NETLIFY_NEXT_PLUGIN_SKIP = "true"

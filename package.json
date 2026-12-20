@@ -1,0 +1,9 @@
+{
+  "name": "los-viajes-de-lolo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Los viajes de Lolo — blog de viajes de Manolo (web estática sin dependencias).",
+  "scripts": {
+    "build": "node scripts/build-static.mjs"
+  }
+}

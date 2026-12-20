@@ -14,7 +14,9 @@ app.js          Rutas por hash (#/, #/viajes, #/viaje/<slug>, #/fotos,
                 #/sobre, #/admin) y el panel de autor
 data.js         TODOS los datos del blog: window.LOLO_SEED con los viajes
 assets/img/     Fotos de los viajes de ejemplo
-netlify.toml    Publica la raíz sin comando de build
+scripts/        build-static.mjs copia la web a .next/ para Netlify
+package.json    Solo el script de build (sin dependencias)
+netlify.toml    Publica .next y desactiva el plugin residual de Next.js
 ```
 
 No hay framework ni dependencias: abrir `index.html` ya es la web.
@@ -51,9 +53,12 @@ y abre http://localhost:3000.
 
 ## Despliegue en Netlify
 
-Conectar el repo de GitHub; Netlify lee `netlify.toml` (publica la raíz,
-sin build). Cada push a `main` redespliega. No hacen falta variables de
-entorno ni plugins.
+Conectar el repo de GitHub; Netlify lee `netlify.toml`: ejecuta
+`npm run build` (copia la web estática a `.next/`) y publica ese directorio.
+El plugin de Next.js que el sitio tenía instalado de su época anterior se
+desactiva con `NETLIFY_NEXT_PLUGIN_SKIP=true` (ver `netlify.toml`); si algún
+día se desinstala desde la UI de Netlify, esa línea sobra. Cada push a
+`main` redespliega.
 
 ## Estructura de un viaje (en data.js)
 
