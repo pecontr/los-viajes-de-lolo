@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getStore } from "@netlify/blobs";
+import type { Store } from "@netlify/blobs";
 import { SEED_TRIPS } from "./seed-data";
 import { slugify } from "./utils";
 
@@ -92,8 +92,20 @@ export function isNetlifyRuntime(): boolean {
   return process.env.NETLIFY === "true";
 }
 
-function blobStore() {
-  return getStore({ name: STORE_NAME, consistency: "strong" });
+let blobStorePromise: Promise<Store> | null = null;
+
+/**
+ * Netlify Blobs se importa de forma perezosa (dynamic import) para que un
+ * hipotético fallo al cargar el paquete nunca pueda tumbar el módulo
+ * completo ni, por tanto, las páginas públicas.
+ */
+async function blobStore(): Promise<Store> {
+  if (!blobStorePromise) {
+    blobStorePromise = import("@netlify/blobs").then(({ getStore }) =>
+      getStore({ name: STORE_NAME, consistency: "strong" })
+    );
+  }
+  return blobStorePromise;
 }
 
 const FOLDER_BY_SLUG: Record<string, string> = {
@@ -155,7 +167,7 @@ function localDbPath(): string {
 async function loadStore(): Promise<StoreData> {
   if (isNetlifyRuntime()) {
     try {
-      const data = (await blobStore().get(DB_KEY, {
+      const data = (await (await blobStore()).get(DB_KEY, {
         type: "json",
         consistency: "strong",
       })) as StoreData | null;
@@ -198,7 +210,7 @@ function normalize(data: StoreData): StoreData {
 
 async function saveStore(data: StoreData): Promise<void> {
   if (isNetlifyRuntime()) {
-    await blobStore().setJSON(DB_KEY, data);
+    await (await blobStore()).setJSON(DB_KEY, data);
     return;
   }
   const file = localDbPath();
@@ -213,14 +225,14 @@ export async function saveUploadedPhoto(
   content: Blob | ArrayBuffer,
   contentType: string
 ): Promise<void> {
-  await blobStore().set(key, content as Blob, {
+  await (await blobStore()).set(key, content as Blob, {
     metadata: { contentType },
   });
 }
 
 export async function getUploadedPhoto(key: string): Promise<Blob | null> {
   try {
-    const blob = await blobStore().get(key, {
+    const blob = await (await blobStore()).get(key, {
       type: "blob",
       consistency: "strong",
     });
@@ -232,7 +244,7 @@ export async function getUploadedPhoto(key: string): Promise<Blob | null> {
 
 export async function deleteUploadedPhoto(key: string): Promise<void> {
   try {
-    await blobStore().delete(key);
+    await (await blobStore()).delete(key);
   } catch {
     /* best effort */
   }

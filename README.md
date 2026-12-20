@@ -104,6 +104,11 @@ que se siembra solo en la primera visita. La variable `ADMIN_PASSWORD` se puede 
 En un VPS o contenedor con Node 22 basta persistir dos volúmenes —`data/` (el JSON) y
 `public/uploads/` (las fotos)— y un proxy delante (Caddy/Nginx) para HTTPS y el dominio.
 
+El script de build usa `next build --webpack` (no Turbopack) porque el runtime de
+Netlify maneja mejor la salida de webpack; en local da igual. Para diagnosticar un
+despliegue está `GET /api/health`, que prueba paso a paso Netlify Blobs, los datos
+del blog y sharp, y devuelve el detalle en JSON.
+
 ## Estructura
 
 ```
