@@ -1,0 +1,5 @@
+# Netlify detecta Next.js automáticamente (adaptador OpenNext, sin plugins).
+# Solo fijamos la versión de Node; los datos y las fotos subidas persisten
+# en Netlify Blobs (ver lib/db.ts).
+[build.environment]
+  NODE_VERSION = "22"

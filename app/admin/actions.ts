@@ -5,14 +5,16 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import sharp from "sharp";
 import {
   addPhoto,
   createTrip,
   deletePhoto,
   deleteTrip,
+  deleteUploadedPhoto,
   getTripById,
+  isNetlifyRuntime,
   reorderPhotos,
+  saveUploadedPhoto,
   setTripCover,
   updatePhotoMeta,
   updateTrip,
@@ -54,7 +56,11 @@ function safeReturnTo(fd: FormData, tripId: number): string {
   return v.startsWith("/admin/") ? v : `/admin/${tripId}/editar`;
 }
 
-function removeUploadFile(url: string) {
+async function removeStoredPhoto(url: string) {
+  if (url.startsWith("/api/uploads/")) {
+    await deleteUploadedPhoto(decodeURIComponent(url.slice("/api/uploads/".length)));
+    return;
+  }
   if (!url.startsWith("/uploads/")) return;
   const diskPath = path.join(process.cwd(), "public", url);
   try {
@@ -63,6 +69,14 @@ function removeUploadFile(url: string) {
     /* best effort */
   }
 }
+
+const EXT_BY_TYPE: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "image/gif": "gif",
+};
 
 function revalidateAll() {
   revalidatePath("/", "layout");
@@ -116,13 +130,13 @@ export async function saveTripAction(
 
   let tripId: number;
   if (editingId) {
-    updateTrip(editingId, input);
+    await updateTrip(editingId, input);
     tripId = editingId;
   } else {
-    tripId = createTrip(input);
+    tripId = await createTrip(input);
   }
 
-  const trip = getTripById(tripId);
+  const trip = await getTripById(tripId);
   if (!trip) return { error: "No se ha podido guardar el viaje." };
 
   const files = formData
@@ -131,34 +145,50 @@ export async function saveTripAction(
   const captions = formData.getAll("photoCaptions").map((c) => String(c));
 
   if (files.length) {
-    const dir = path.join(process.cwd(), "public", "uploads", trip.slug);
-    fs.mkdirSync(dir, { recursive: true });
+    const onNetlify = isNetlifyRuntime();
+    const dir = onNetlify
+      ? null
+      : path.join(process.cwd(), "public", "uploads", trip.slug);
+    if (dir) fs.mkdirSync(dir, { recursive: true });
     let firstNewUrl: string | null = null;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       if (!file.type.startsWith("image/")) continue;
       if (file.size > 25 * 1024 * 1024) continue;
-      const buffer = Buffer.from(await file.arrayBuffer());
-      const name = `${Date.now()}-${randomUUID().slice(0, 8)}.webp`;
-      const dest = path.join(dir, name);
+      const caption = (captions[i] ?? "").trim();
       try {
-        const info = await sharp(buffer)
-          .rotate()
-          .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
-          .webp({ quality: 82 })
-          .toFile(dest);
-        const url = `/uploads/${trip.slug}/${name}`;
-        const caption = (captions[i] ?? "").trim();
-        addPhoto(tripId, url, caption, caption || trip.title, info.width, info.height);
-        if (!firstNewUrl) firstNewUrl = url;
+        if (onNetlify) {
+          // En Netlify no hay disco: la foto va a Netlify Blobs tal cual
+          // y se sirve desde /api/uploads/<clave>.
+          const ext = EXT_BY_TYPE[file.type] ?? "jpg";
+          const name = `${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`;
+          const key = `${trip.slug}/${name}`;
+          await saveUploadedPhoto(key, file, file.type);
+          const url = `/api/uploads/${key}`;
+          await addPhoto(tripId, url, caption, caption || trip.title, null, null);
+          if (!firstNewUrl) firstNewUrl = url;
+        } else {
+          const sharp = (await import("sharp")).default;
+          const buffer = Buffer.from(await file.arrayBuffer());
+          const name = `${Date.now()}-${randomUUID().slice(0, 8)}.webp`;
+          const dest = path.join(dir as string, name);
+          const info = await sharp(buffer)
+            .rotate()
+            .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
+            .webp({ quality: 82 })
+            .toFile(dest);
+          const url = `/uploads/${trip.slug}/${name}`;
+          await addPhoto(tripId, url, caption, caption || trip.title, info.width, info.height);
+          if (!firstNewUrl) firstNewUrl = url;
+        }
       } catch {
         continue;
       }
     }
 
     if (firstNewUrl && !input.coverUrl) {
-      setTripCover(tripId, firstNewUrl);
+      await setTripCover(tripId, firstNewUrl);
     }
   }
 
@@ -169,10 +199,12 @@ export async function saveTripAction(
 export async function deleteTripAction(formData: FormData) {
   await requireAdmin();
   const id = Number(str(formData, "id"));
-  const trip = getTripById(id);
+  const trip = await getTripById(id);
   if (trip) {
-    trip.photos.forEach((p) => removeUploadFile(p.url));
-    deleteTrip(id);
+    for (const p of trip.photos) {
+      await removeStoredPhoto(p.url);
+    }
+    await deleteTrip(id);
   }
   revalidateAll();
   redirect("/admin");
@@ -182,15 +214,15 @@ export async function deletePhotoAction(formData: FormData) {
   await requireAdmin();
   const photoId = Number(str(formData, "photoId"));
   const tripId = Number(str(formData, "tripId"));
-  const trip = getTripById(tripId);
+  const trip = await getTripById(tripId);
   const photo = trip?.photos.find((p) => p.id === photoId);
   if (photo) {
-    removeUploadFile(photo.url);
+    await removeStoredPhoto(photo.url);
     const remaining = trip!.photos.filter((p) => p.id !== photoId);
     if (trip!.coverUrl === photo.url) {
-      setTripCover(tripId, remaining[0]?.url ?? "");
+      await setTripCover(tripId, remaining[0]?.url ?? "");
     }
-    deletePhoto(photoId);
+    await deletePhoto(photoId);
   }
   revalidateAll();
   redirect(safeReturnTo(formData, tripId));
@@ -200,7 +232,7 @@ export async function updatePhotoAction(formData: FormData) {
   await requireAdmin();
   const photoId = Number(str(formData, "photoId"));
   const tripId = Number(str(formData, "tripId"));
-  updatePhotoMeta(photoId, str(formData, "caption"), str(formData, "alt"));
+  await updatePhotoMeta(photoId, str(formData, "caption"), str(formData, "alt"));
   revalidateAll();
   redirect(safeReturnTo(formData, tripId));
 }
@@ -210,14 +242,14 @@ export async function movePhotoAction(formData: FormData) {
   const tripId = Number(str(formData, "tripId"));
   const photoId = Number(str(formData, "photoId"));
   const dir = str(formData, "dir") === "down" ? 1 : -1;
-  const trip = getTripById(tripId);
+  const trip = await getTripById(tripId);
   if (trip) {
     const ids = trip.photos.map((p) => p.id);
     const idx = ids.indexOf(photoId);
     const swap = idx + dir;
     if (idx >= 0 && swap >= 0 && swap < ids.length) {
       [ids[idx], ids[swap]] = [ids[swap], ids[idx]];
-      reorderPhotos(ids);
+      await reorderPhotos(ids);
     }
   }
   revalidateAll();
@@ -227,7 +259,7 @@ export async function movePhotoAction(formData: FormData) {
 export async function setCoverAction(formData: FormData) {
   await requireAdmin();
   const tripId = Number(str(formData, "tripId"));
-  setTripCover(tripId, str(formData, "url"));
+  await setTripCover(tripId, str(formData, "url"));
   revalidateAll();
   redirect(safeReturnTo(formData, tripId));
 }

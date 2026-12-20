@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Sobre Lolo" };
 
-export default function AboutPage() {
-  const stats = getStats();
-  const trips = [...listTrips({ publishedOnly: true })].sort((a, b) =>
+export default async function AboutPage() {
+  const stats = await getStats();
+  const trips = [...(await listTrips({ publishedOnly: true }))].sort((a, b) =>
     (a.startDate ?? "").localeCompare(b.startDate ?? "")
   );
 

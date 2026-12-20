@@ -13,13 +13,13 @@ export default async function TripsPage({
   searchParams: Promise<{ q?: string; continente?: string; tag?: string }>;
 }) {
   const { q = "", continente = "", tag = "" } = await searchParams;
-  const trips = listTrips({
+  const trips = await listTrips({
     publishedOnly: true,
     query: q || undefined,
     continent: continente || undefined,
     tag: tag || undefined,
   });
-  const all = listTrips({ publishedOnly: true });
+  const all = await listTrips({ publishedOnly: true });
   const continents = [...new Set(all.map((t) => t.continent).filter(Boolean))];
   const tags = [...new Set(all.flatMap((t) => t.tags))].slice(0, 14);
 

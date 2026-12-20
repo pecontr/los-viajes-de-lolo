@@ -6,29 +6,41 @@ publicar viajes nuevos y subir las fotos de cada álbum sin tocar código.
 ## Arquitectura
 
 ```
-Visitante ──► Next.js (renderizado en servidor) ──► SQLite (data/lolo.db)
+Visitante ──► Next.js (renderizado en servidor) ──► Almacén de datos (lib/db.ts)
                   │                                    ├─ trips   (ficha + historia)
                   │                                    └─ photos  (álbum de cada viaje)
-                  └──► Fotos: /seed (ejemplos) y /uploads (subidas de Manolo)
-                                  optimizadas con next/image + sharp (WebP)
+                  └──► Fotos: /seed (ejemplos) y subidas de Manolo
+                                  optimizadas con next/image
 
 Manolo ──► /admin/login ──► Panel (/admin) ──► Server Actions
                                   ├─ CRUD de viajes (borrador o publicado)
-                                  └─ Subida de fotos → public/uploads/<viaje>/*.webp
+                                  └─ Subida de fotos (ver abajo)
 ```
+
+El almacén de datos es el mismo código en local y en producción, pero cambia el
+soporte según el entorno:
+
+- **En local** (y en cualquier servidor con disco): un JSON en `data/db.json`, y las
+  fotos subidas se optimizan a WebP con `sharp` en `public/uploads/<viaje>/`.
+- **En Netlify** (serverless, sin disco escribible): Netlify Blobs. Los datos viven
+  en la clave `db.json` del store `los-viajes-de-lolo` y las fotos subidas se guardan
+  como blobs que se sirven desde `/api/uploads/...`. Así el panel funciona igual
+  en Netlify sin servidores propios.
 
 **Por qué esta arquitectura**
 
 - **Blog editorial, no ecommerce**: la unidad de contenido es el *viaje* (historia + álbum +
   ficha práctica), no el producto. Cada viaje tiene portada, extracto, historia en Markdown,
   «momentos que no olvido», notas prácticas, presupuesto, etiquetas y coordenadas.
-- **SQLite para empezar**: cero servicios que mantener, una copia de seguridad = un fichero.
-  El modelo de datos (dos tablas) es portable a Postgres si el blog crece.
+- **Un solo almacén JSON, dos soportes**: en local es un fichero (`data/db.json`, fácil
+  de copiar y respaldar) y en Netlify es Netlify Blobs. La estructura (viajes con sus
+  fotos anidadas) es portable a Postgres si el blog crece. Nada de SQLite ni de disco
+  escribible en Netlify: fue la causa del error 500 al desplegar allí la primera vez.
 - **Panel mínimo a medida**: Manolo no tiene que aprender WordPress; entra, pulsa «Nuevo viaje»,
   escribe, sube el álbum y publica. Los borradores solo los ve él.
-- **Fotos servidas desde disco**: al subir, cada imagen se convierte a WebP (máx. 2400 px) con
-  `sharp` y se guarda en `public/uploads/<slug-del-viaje>/`. Si el blog se mueve a un servidor
-  mayor, ese directorio (y `data/`) son los dos volúmenes a persistir.
+- **Fotos según el entorno**: en local cada imagen se convierte a WebP (máx. 2400 px) con
+  `sharp` y se guarda en `public/uploads/<slug-del-viaje>/`; en Netlify se guarda tal cual
+  en Blobs y la sirve `/api/uploads/[...path]`.
 
 ### Modelo de datos
 
@@ -64,9 +76,9 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-La primera vez que se arranca, la base de datos se crea y se rellena con los **viajes de ejemplo**
+La primera vez que se arranca, el almacén se crea y se rellena con los **viajes de ejemplo**
 (Japón, Noruega, México, Marruecos, Patagonia y un borrador de Vietnam). Borrando
-`data/lolo.db` se vuelve a ese estado inicial.
+`data/db.json` se vuelve a ese estado inicial.
 
 ### Contraseña del panel
 
@@ -84,22 +96,26 @@ npm run build
 npm run start      # en el puerto 3000 (PORT=8080 npm run start para otro puerto)
 ```
 
-Despliegue sencillo recomendado: un VPS o contenedor con Node 22 persisitiendo dos volúmenes —
-`data/` (la base de datos) y `public/uploads/` (las fotos subidas)— y un proxy delante
-(Caddy/Nginx) para HTTPS y el dominio. No usar plataformas *serverless* sin disco persistente
-sin migrar antes fotos (S3/R2) y base de datos (Postgres/Turso).
+**Netlify** funciona tal cual: Netlify detecta Next.js automáticamente (adaptador OpenNext,
+sin plugins) y `netlify.toml` fija Node 22. Datos y fotos subidas persisten en Netlify Blobs,
+que se siembra solo en la primera visita. La variable `ADMIN_PASSWORD` se puede fijar en
+*Site settings → Environment variables*.
+
+En un VPS o contenedor con Node 22 basta persistir dos volúmenes —`data/` (el JSON) y
+`public/uploads/` (las fotos)— y un proxy delante (Caddy/Nginx) para HTTPS y el dominio.
 
 ## Estructura
 
 ```
-app/                  Rutas: portada, archivo, ficha, fotos, sobre Lolo y /admin
+app/                  Rutas: portada, archivo, ficha, fotos, sobre Lolo, /admin y /api/uploads
 components/           Cabecera, tarjetas, mapa mundi, galería, editor del panel
-lib/db.ts             Esquema SQLite y consultas (siembra automática de ejemplos)
+lib/db.ts             Almacén JSON (data/db.json en local, Netlify Blobs en Netlify)
 lib/seed-data.ts      Historias y fotos de ejemplo
 lib/auth.ts           Sesión del autor (cookie firmada)
-data/lolo.db          Base de datos (se crea sola; ignorada por git)
+netlify.toml          Node 22 en Netlify (el resto lo detecta la plataforma)
+data/db.json          Datos en local (se crea solo; ignorado por git)
 public/seed/          Fotos de ejemplo
-public/uploads/       Fotos subidas desde el panel (ignorado por git)
+public/uploads/       Fotos subidas desde el panel en local (ignorado por git)
 ```
 
 ## Notas sobre las imágenes de ejemplo

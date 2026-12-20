@@ -22,7 +22,7 @@ export default async function EditTripPage({
   if (!(await isAdmin())) redirect("/admin/login");
   const { id } = await params;
   const { saved } = await searchParams;
-  const trip = getTripById(Number(id));
+  const trip = await getTripById(Number(id));
   if (!trip) notFound();
 
   return (

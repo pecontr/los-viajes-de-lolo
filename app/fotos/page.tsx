@@ -5,8 +5,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Galería de fotos" };
 
-export default function PhotosPage() {
-  const photos = listAllPhotos(400);
+export default async function PhotosPage() {
+  const photos = await listAllPhotos(400);
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <p className="text-xs font-bold tracking-widest text-clay uppercase">La mochila fotográfica</p>

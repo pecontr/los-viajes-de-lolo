@@ -27,8 +27,8 @@ export const metadata = { title: "Mi panel" };
 export default async function AdminDashboardPage() {
   if (!(await isAdmin())) redirect("/admin/login");
 
-  const trips = listTrips();
-  const stats = getStats();
+  const trips = await listTrips();
+  const stats = await getStats();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">

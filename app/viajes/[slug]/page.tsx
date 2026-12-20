@@ -30,7 +30,7 @@ export default async function TripDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const trip = getTripBySlug(slug);
+  const trip = await getTripBySlug(slug);
   if (!trip) notFound();
 
   const admin = await isAdmin();
@@ -38,7 +38,7 @@ export default async function TripDetailPage({
 
   const days = daysBetween(trip.startDate, trip.endDate);
   const minutes = readingMinutes(trip.story);
-  const related = listTrips({ publishedOnly: true })
+  const related = (await listTrips({ publishedOnly: true }))
     .filter((t) => t.id !== trip.id)
     .map((t) => ({
       trip: t,

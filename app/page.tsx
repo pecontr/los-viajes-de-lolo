@@ -7,13 +7,13 @@ import WorldMap from "@/components/WorldMap";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const trips = listTrips({ publishedOnly: true });
+export default async function HomePage() {
+  const trips = await listTrips({ publishedOnly: true });
   const featured = trips.filter((t) => t.featured);
   const latest = [...trips].sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? "")).slice(0, 6);
   const mapTrips = trips.filter((t) => t.lat !== null && t.lng !== null);
-  const stats = getStats();
-  const strip = listAllPhotos(10);
+  const stats = await getStats();
+  const strip = await listAllPhotos(10);
 
   return (
     <div>
