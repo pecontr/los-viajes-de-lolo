@@ -3,3 +3,9 @@
 [build]
   publish = "."
   command = ""
+
+# El plugin de Next.js quedó instalado en el sitio desde la versión anterior
+# (configuración de la UI, no del repo) y rompe el despliegue estático.
+# Esta variable lo hace saltarse a sí mismo por completo.
+[build.environment]
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
