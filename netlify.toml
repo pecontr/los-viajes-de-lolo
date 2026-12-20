@@ -1,5 +1,5 @@
-# Netlify detecta Next.js automáticamente (adaptador OpenNext, sin plugins).
-# Solo fijamos la versión de Node; los datos y las fotos subidas persisten
-# en Netlify Blobs (ver lib/db.ts).
-[build.environment]
-  NODE_VERSION = "22"
+# Web estática sin build: Netlify publica la raíz del repo tal cual.
+# Sin servidor, sin base de datos y sin funciones que puedan fallar.
+[build]
+  publish = "."
+  command = ""

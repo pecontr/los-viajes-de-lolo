@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Los viajes de Lolo — Historias y fotos de Manolo</title>
+  <meta name="description" content="El blog de viajes de Manolo: historias, fotos y cuadernos de bitácora de cada destino, contados tal y como los viví.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-in">
+      <a class="brand" href="#/">
+        <span class="brand-badge" aria-hidden="true">🧭</span>
+        <span>
+          <strong>Los viajes de Lolo</strong>
+          <small>Historias que me encuentra el camino</small>
+        </span>
+      </a>
+      <nav class="main-nav" aria-label="Principal">
+        <a href="#/">Inicio</a>
+        <a href="#/viajes">Viajes</a>
+        <a href="#/fotos">Fotos</a>
+        <a href="#/sobre">Sobre Lolo</a>
+        <a href="#/admin" class="nav-admin">Soy Lolo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app" class="wrap"></main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-in">
+      <div>
+        <strong>Los viajes de Lolo</strong>
+        <p>El blog personal de Manolo —para los amigos, Lolo—: historias, fotos y cuadernos de bitácora de cada viaje, tal y como los viví.</p>
+      </div>
+      <nav aria-label="Pie">
+        <a href="#/viajes">Todos los viajes</a>
+        <a href="#/fotos">Galería de fotos</a>
+        <a href="#/sobre">Sobre Lolo</a>
+        <a href="#/admin">Acceso autor</a>
+      </nav>
+    </div>
+    <p class="wrap footer-small">© <span id="year"></span> Los viajes de Lolo · Hecho con una mochila, una cámara y mucho té de menta.</p>
+  </footer>
+
+  <div id="lightbox" class="lightbox" hidden>
+    <button type="button" class="lb-close" aria-label="Cerrar">✕ Cerrar</button>
+    <button type="button" class="lb-prev" aria-label="Foto anterior">‹</button>
+    <figure>
+      <img id="lb-img" alt="">
+      <figcaption id="lb-cap"></figcaption>
+      <p id="lb-count" class="lb-count"></p>
+    </figure>
+    <button type="button" class="lb-next" aria-label="Foto siguiente">›</button>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

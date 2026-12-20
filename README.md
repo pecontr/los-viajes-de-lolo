@@ -1,132 +1,67 @@
 # Los viajes de Lolo
 
-Blog de viajes de Manolo («Lolo»): un blog editorial con un **panel de autor propio** desde el que
-publicar viajes nuevos y subir las fotos de cada álbum sin tocar código.
+Blog de viajes de Manolo («Lolo») como **web estática sencilla**: HTML, CSS y
+JavaScript sin build, sin servidor y sin base de datos. Pensada para funcionar
+en cualquier hosting estático (Netlify incluido) sin que nada pueda romperse
+en tiempo de ejecución.
 
-## Arquitectura
+## Cómo funciona
 
 ```
-Visitante ──► Next.js (renderizado en servidor) ──► Almacén de datos (lib/db.ts)
-                  │                                    ├─ trips   (ficha + historia)
-                  │                                    └─ photos  (álbum de cada viaje)
-                  └──► Fotos: /seed (ejemplos) y subidas de Manolo
-                                  optimizadas con next/image
-
-Manolo ──► /admin/login ──► Panel (/admin) ──► Server Actions
-                                  ├─ CRUD de viajes (borrador o publicado)
-                                  └─ Subida de fotos (ver abajo)
+index.html      Esqueleto: cabecera, pie y <main id="app">
+styles.css      Todos los estilos
+app.js          Rutas por hash (#/, #/viajes, #/viaje/<slug>, #/fotos,
+                #/sobre, #/admin) y el panel de autor
+data.js         TODOS los datos del blog: window.LOLO_SEED con los viajes
+assets/img/     Fotos de los viajes de ejemplo
+netlify.toml    Publica la raíz sin comando de build
 ```
 
-El almacén de datos es el mismo código en local y en producción, pero cambia el
-soporte según el entorno:
+No hay framework ni dependencias: abrir `index.html` ya es la web.
 
-- **En local** (y en cualquier servidor con disco): un JSON en `data/db.json`, y las
-  fotos subidas se optimizan a WebP con `sharp` en `public/uploads/<viaje>/`.
-- **En Netlify** (serverless, sin disco escribible): Netlify Blobs. Los datos viven
-  en la clave `db.json` del store `los-viajes-de-lolo` y las fotos subidas se guardan
-  como blobs que se sirven desde `/api/uploads/...`. Así el panel funciona igual
-  en Netlify sin servidores propios.
+## Publicar un viaje nuevo
 
-**Por qué esta arquitectura**
+Hay dos maneras, de más rápida a más permanente:
 
-- **Blog editorial, no ecommerce**: la unidad de contenido es el *viaje* (historia + álbum +
-  ficha práctica), no el producto. Cada viaje tiene portada, extracto, historia en Markdown,
-  «momentos que no olvido», notas prácticas, presupuesto, etiquetas y coordenadas.
-- **Un solo almacén JSON, dos soportes**: en local es un fichero (`data/db.json`, fácil
-  de copiar y respaldar) y en Netlify es Netlify Blobs. La estructura (viajes con sus
-  fotos anidadas) es portable a Postgres si el blog crece. Nada de SQLite ni de disco
-  escribible en Netlify: fue la causa del error 500 al desplegar allí la primera vez.
-- **Panel mínimo a medida**: Manolo no tiene que aprender WordPress; entra, pulsa «Nuevo viaje»,
-  escribe, sube el álbum y publica. Los borradores solo los ve él.
-- **Fotos según el entorno**: en local cada imagen se convierte a WebP (máx. 2400 px) con
-  `sharp` y se guarda en `public/uploads/<slug-del-viaje>/`; en Netlify se guarda tal cual
-  en Blobs y la sirve `/api/uploads/[...path]`.
+1. **Desde el panel** (`#/admin`, contraseña demo `lolo2026`): rellenas el
+   formulario, subes fotos (se reducen en el navegador) y el viaje aparece al
+   momento. Esos cambios se guardan **solo en ese navegador** (localStorage) —
+   perfectos para previsualizar o preparar un viaje.
+2. **En la web real**: pulsa «Exportar datos (JSON)» en el panel (descarga un
+   `data.js` completo con tus viajes y las fotos incrustadas), sustituye
+   `data.js` en el repo y haz commit + push. Netlify redespliega solo.
+   Alternativa manual: copiar un bloque de viaje en `data.js`, pegar las fotos
+   en `assets/img/<carpeta>/` y ajustar rutas, textos y pies de foto.
 
-### Modelo de datos
+> Nota honesta: al ser HTML estático no hay seguridad real ni guardado en
+> servidor. La contraseña del panel es solo una barrera simbólica en el
+> navegador. Si algún día se quiere guardado compartido de verdad, habría
+> que volver a un backend (con su coste de mantenimiento).
 
-- `trips`: slug, título, país, región, continente, lat/lng (para el mapa), fechas, extracto,
-  historia (Markdown), momentos, consejos, presupuesto, estilo, etiquetas, estado
-  (`published`/`draft`), destacado y portada.
-- `photos`: viaje, url, pie de foto, texto alternativo, orden, dimensiones.
+## En local
 
-### Páginas públicas
-
-| Ruta | Qué es |
-| --- | --- |
-| `/` | Portada: hero, viajes destacados, **mapa mundi interactivo**, últimos viajes, postales |
-| `/viajes` | Archivo con buscador y filtros por continente y etiqueta |
-| `/viajes/[slug]` | Historia completa: ficha del viaje, momentos, notas, álbum con visor |
-| `/fotos` | Galería global de todas las fotos publicadas |
-| `/sobre-lolo` | Quién es Manolo, línea de tiempo de viajes y fotos «en ruta» |
-
-### Panel de autor (`/admin`)
-
-1. **Entrar** con la contraseña de autor (ver abajo).
-2. **Nuevo viaje**: ficha (fechas, presupuesto, mapa…), historia en Markdown con botones de
-   ayuda, y selector de fotos con pie de foto por imagen.
-3. **Gestionar el álbum**: editar pies, reordenar, marcar portada y borrar fotos.
-4. **Publicar o dejar en borrador**; los destacados salen en la portada.
-
-## Puesta en marcha
-
-Requisitos: Node.js 22 o superior.
+Sirve la carpeta con cualquier servidor estático, por ejemplo:
 
 ```bash
-npm install
-npm run dev        # http://localhost:3000
+python -m http.server 3000
+# o: npx serve .
 ```
 
-La primera vez que se arranca, el almacén se crea y se rellena con los **viajes de ejemplo**
-(Japón, Noruega, México, Marruecos, Patagonia y un borrador de Vietnam). Borrando
-`data/db.json` se vuelve a ese estado inicial.
+y abre http://localhost:3000.
 
-### Contraseña del panel
+## Despliegue en Netlify
 
-Por defecto es **`lolo2026`** (acceso en `http://localhost:3000/admin/login`).
-Para cambiarla en producción, crea un `.env.local` a partir de `.env.example`:
+Conectar el repo de GitHub; Netlify lee `netlify.toml` (publica la raíz,
+sin build). Cada push a `main` redespliega. No hacen falta variables de
+entorno ni plugins.
 
-```bash
-ADMIN_PASSWORD=tu-contraseña-segura
-```
+## Estructura de un viaje (en data.js)
 
-### Producción
+Cada viaje es un objeto con: `slug`, `title`, `country`, `region`,
+`continent`, `lat/lng`, `startDate/endDate`, `budgetEur`, `travelStyle`,
+`tags`, `status` (`published`/`draft`), `featured`, `excerpt`, `story`
+(Markdown sencillo: `##` títulos, `**negrita**`, `-` listas, `>` citas),
+`highlights`, `tips`, `cover` y `photos` (con `src`, `caption`, `alt`).
 
-```bash
-npm run build
-npm run start      # en el puerto 3000 (PORT=8080 npm run start para otro puerto)
-```
-
-**Netlify** funciona tal cual: Netlify detecta Next.js automáticamente (adaptador OpenNext,
-sin plugins) y `netlify.toml` fija Node 22. Datos y fotos subidas persisten en Netlify Blobs,
-que se siembra solo en la primera visita. La variable `ADMIN_PASSWORD` se puede fijar en
-*Site settings → Environment variables*.
-
-En un VPS o contenedor con Node 22 basta persistir dos volúmenes —`data/` (el JSON) y
-`public/uploads/` (las fotos)— y un proxy delante (Caddy/Nginx) para HTTPS y el dominio.
-
-El script de build usa `next build --webpack` (no Turbopack) porque el runtime de
-Netlify maneja mejor la salida de webpack; en local da igual. Para diagnosticar un
-despliegue está `GET /api/health`, que prueba paso a paso Netlify Blobs, los datos
-del blog y sharp, y devuelve el detalle en JSON.
-
-## Estructura
-
-```
-app/                  Rutas: portada, archivo, ficha, fotos, sobre Lolo, /admin y /api/uploads
-components/           Cabecera, tarjetas, mapa mundi, galería, editor del panel
-lib/db.ts             Almacén JSON (data/db.json en local, Netlify Blobs en Netlify)
-lib/seed-data.ts      Historias y fotos de ejemplo
-lib/auth.ts           Sesión del autor (cookie firmada)
-netlify.toml          Node 22 en Netlify (el resto lo detecta la plataforma)
-data/db.json          Datos en local (se crea solo; ignorado por git)
-public/seed/          Fotos de ejemplo
-public/uploads/       Fotos subidas desde el panel en local (ignorado por git)
-```
-
-## Notas sobre las imágenes de ejemplo
-
-Las fotos de los viajes de ejemplo proceden de Unsplash y Wikimedia Commons y están para
-mostrar el aspecto del blog. Cuando Manolo suba sus propias fotos desde el panel, las de
-ejemplo se pueden borrar desde el editor de cada viaje.
-
-Comprobaciones del proyecto: `npm run lint` (tipos) y `npm run build` (compilación).
+Las fotos de ejemplo proceden de Unsplash y Wikimedia Commons; se pueden
+sustituir por las fotos reales de Manolo en `assets/img/`.
